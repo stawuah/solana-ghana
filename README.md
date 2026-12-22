@@ -8,6 +8,25 @@ The goal is simple:
 
 **Build → Push to GitHub → Deploy → Ship. 🇬🇭**
 
+## Builder portal (account and connection starter)
+
+The `portal/` Next.js app provides builder signup, persistent accounts, a private
+workspace and GitHub identity linking through a browser-approved CLI flow:
+
+```sh
+cd portal
+npm ci
+cp .env.example .env.local
+npm run dev
+# In another terminal, from the repository root:
+cargo run -- connect --portal http://localhost:3000
+```
+
+The portal follows the Solana Ghana community website's visual design. Account
+and connection status are real; project hosting remains unavailable. GitHub linking
+requires an operator-configured OAuth app. See [portal/README.md](portal/README.md)
+for setup, test commands and the current production limitations.
+
 ## What it provides
 
 Builders can deploy applications such as:
