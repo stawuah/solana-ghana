@@ -71,7 +71,7 @@ Responses are `{ ok: true }` on success, `400` with a per-field `errors` object 
 
 ### Join and Builder Cloud
 
-The Join buttons open the [Builder Cloud portal](builder-cloud/portal/README.md), where builders choose a track and create an account. Set `NEXT_PUBLIC_BUILDER_CLOUD_URL` to the portal's address and rebuild. While it is empty, Join leads to the community channels instead.
+The Join buttons open the [Builder Cloud portal](builder-cloud/portal/README.md), where builders choose a track and create an account. To use a different portal, such as a local one, set `NEXT_PUBLIC_BUILDER_CLOUD_URL` and rebuild.
 
 ### Storage
 

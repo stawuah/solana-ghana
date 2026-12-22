@@ -19,8 +19,6 @@ services:
       # Set these in the Render dashboard, not here.
       - key: DATABASE_URL
         sync: false
-      - key: NEXT_PUBLIC_BUILDER_CLOUD_URL
-        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: RESEND_FROM

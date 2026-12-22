@@ -48,8 +48,9 @@ An account without a track is asked to choose one before the workspace opens.
 3. Register the GitHub OAuth App below, using the Render address, and set
    `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. Everything except GitHub and CLI
    linking works without them.
-4. On the website's Render service, set `NEXT_PUBLIC_BUILDER_CLOUD_URL` to the
-   portal's address and redeploy. The Join buttons then open the portal.
+4. If the portal's address is not `solana-ghana-builder-cloud.onrender.com`, set
+   `NEXT_PUBLIC_BUILDER_CLOUD_URL` on the website's Render service and redeploy, so
+   the Join buttons open the right place.
 
 `APP_URL` defaults to the address Render assigns. Set it if you add a custom domain.
 
