@@ -1,0 +1,25 @@
+# Render Blueprint for the Builder Cloud portal. In Render, create a Blueprint
+# from this repository and set the Blueprint path to
+# builder-cloud/portal/render.yaml.
+services:
+  - type: web
+    name: solana-ghana-builder-cloud
+    runtime: node
+    branch: main
+    plan: free
+    rootDir: builder-cloud/portal
+    buildCommand: npm ci && npm run build
+    # Render provides PORT and RENDER_EXTERNAL_URL.
+    startCommand: npx next start --hostname 0.0.0.0
+    # A static page, so health checks do not keep the database awake.
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # Set these in the Render dashboard, not here.
+      - key: DATABASE_URL
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false

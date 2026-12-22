@@ -5,16 +5,23 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const dir=mkdtempSync(join(tmpdir(),'sgbc-api-'));
 process.env.DATABASE_PATH=join(dir,'test.sqlite');
+// Set TEST_DATABASE_URL to run the same checks against an empty Postgres database.
+if(process.env.TEST_DATABASE_URL)process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;else delete process.env.DATABASE_URL;
 process.env.APP_URL='http://localhost:3000';
 process.env.GITHUB_CLIENT_ID='test-client';process.env.GITHUB_CLIENT_SECRET='test-only';
 const {handle}=await import('../lib/api.js');
-const {db}=await import('../lib/store.js');
+const {get,run,close}=await import('../lib/store.js');
 const request=(path,data,cookie='',method='POST',origin='http://localhost:3000')=>new Request('http://localhost:3000'+path,{method,headers:{'Content-Type':'application/json',Origin:origin,Cookie:cookie},...(method==='GET'?{}:{body:JSON.stringify(data||{})})});
-const payload={name:'Akosua Mensah',email:'akosua@example.com',password:'correct-test-password'};
+const payload={name:'Akosua Mensah',email:'akosua@example.com',password:'correct-test-password',track:'anchor'};
 let session;
 test('account, OAuth and CLI connection lifecycle',async()=>{
  let res=await handle(request('/api/signup',payload));assert.equal(res.status,201);session=res.headers.get('set-cookie').split(';')[0];assert.ok(res.headers.get('set-cookie').includes('HttpOnly'));
- const user=(await (await handle(request('/api/me',null,session,'GET'))).json()).user;assert.equal(user.email,payload.email);
+ const user=(await (await handle(request('/api/me',null,session,'GET'))).json()).user;assert.equal(user.email,payload.email);assert.equal(user.track,'anchor');
+ assert.equal((await handle(request('/api/signup',{...payload,email:'none@example.com',track:'unknown'}))).status,400);
+ assert.equal((await handle(request('/api/track',{track:'unknown'},session))).status,400);
+ assert.equal((await handle(request('/api/track',{track:'systems'}))).status,401);
+ assert.equal((await handle(request('/api/track',{track:'systems'},session))).status,200);
+ assert.equal((await (await handle(request('/api/me',null,session,'GET'))).json()).user.track,'systems');
  assert.equal((await handle(request('/api/me',null,'','GET'))).status,401);
  assert.equal((await handle(request('/api/signup',payload))).status,409);
  assert.equal((await handle(request('/api/login',{...payload,password:'wrong-password-long'}))).status,401);
@@ -32,7 +39,7 @@ test('account, OAuth and CLI connection lifecycle',async()=>{
  assert.equal((await handle(request('/api/cli/approve',{code:start.user_code},session))).status,400);
  const poll=await (await handle(request('/api/cli/poll',{device_token:start.device_token}))).json();assert.equal(poll.status,'connected');assert.equal(poll.github_login,'akosua-builds');assert.ok(!JSON.stringify(poll).includes('test-token'));
  assert.equal((await handle(request('/api/cli/poll',{device_token:start.device_token}))).status,410);
- const saved=db().prepare('SELECT * FROM users').all();assert.ok(!JSON.stringify(saved).includes(payload.password));assert.ok(!JSON.stringify(saved).includes('test-token'));
+ const saved=await get('SELECT * FROM users WHERE email=?',payload.email);assert.ok(!JSON.stringify(saved).includes(payload.password));assert.ok(!JSON.stringify(saved).includes('test-token'));
  const second=await handle(request('/api/signup',{...payload,email:'other@example.com'}));const other=second.headers.get('set-cookie').split(';')[0];
  const oauth2=await (await handle(request('/api/github/start',{},other))).json();const cb2='/api/github/callback?state='+new URL(oauth2.url).searchParams.get('state')+'&code=x';
  assert.equal((await handle(request(cb2,null,session,'GET'),fakeGitHub)).status,403);
@@ -45,9 +52,16 @@ test('missing OAuth configuration, expired pairing and malformed requests fail s
  const login=await handle(request('/api/login',payload));const cookie=login.headers.get('set-cookie').split(';')[0];
  const original=process.env.GITHUB_CLIENT_ID;delete process.env.GITHUB_CLIENT_ID;
  assert.equal((await handle(request('/api/github/start',{},cookie))).status,503);process.env.GITHUB_CLIENT_ID=original;
- const start=await (await handle(request('/api/cli/start'))).json();db().prepare('UPDATE devices SET expires=0 WHERE code=?').run(start.user_code);
+ const start=await (await handle(request('/api/cli/start'))).json();await run('UPDATE devices SET expires=0 WHERE code=?',start.user_code);
  assert.equal((await handle(request('/api/cli/poll',{device_token:start.device_token}))).status,410);
  assert.equal((await handle(request('/api/signup',{...payload,name:'x'.repeat(9000)}))).status,413);
  const malformed=new Request('http://localhost:3000/api/signup',{method:'POST',headers:{Origin:'http://localhost:3000','Content-Type':'application/json'},body:'{bad'});assert.equal((await handle(malformed)).status,400);
 });
-test.after(()=>{db().close();rmSync(dir,{recursive:true,force:true});});
+test('one address cannot lock everyone else out',async()=>{
+ const from=(ip,email)=>{const r=request('/api/login',{email,password:'wrong-password-long'});r.headers.set('x-forwarded-for',ip);return handle(r);};
+ const statuses=[];for(let i=0;i<61;i++)statuses.push((await from('203.0.113.9',`guess-${i}@example.com`)).status);
+ assert.equal(statuses[0],401);assert.equal(statuses.at(-1),429);
+ assert.equal((await from('203.0.113.10','someone@example.com')).status,401);
+ await run('UPDATE limits SET expires=0');assert.equal((await from('203.0.113.9','later@example.com')).status,401);
+});
+test.after(async()=>{await close();rmSync(dir,{recursive:true,force:true});});

@@ -1,10 +1,10 @@
 # Builder Cloud portal
 
 A lightweight Next.js portal for Solana Ghana builders. Uses the community site's
-cream and ink foundations with Solana violet–green accents, Sofia Sans typography, community logo and Adinkra
-artwork from the sibling `solgh` project. Three production npm dependencies:
-Next.js, React and React DOM. The backend is Next.js Route Handlers with Node's
-SQLite module and no separate database service.
+dark Solana theme, community logo and Adinkra artwork. Four production npm
+dependencies: Next.js, React, React DOM and pg. The backend is Next.js Route
+Handlers. Accounts are stored in Postgres when hosted and in a local SQLite file
+during development.
 
 ## Run locally
 
@@ -33,6 +33,26 @@ connection in your portal account. It does not save GitHub credentials or grant
 a reusable CLI API credential. It enrolls the CLI connection; deployment remains
 unavailable. The portal is accessible immediately after signup, with setup status.
 
+## Tracks
+
+Builders choose a curriculum track when they sign up, and can change it from the
+workspace. `/signup?track=anchor` preselects one; the IDs are in `lib/tracks.js`.
+An account without a track is asked to choose one before the workspace opens.
+
+## Host on Render
+
+1. In Render, choose **New > Blueprint**, select this repository, and set the
+   Blueprint path to `builder-cloud/portal/render.yaml`.
+2. Set `DATABASE_URL` to a Postgres connection string. The website's database
+   works: the portal creates its tables in a separate `builder_cloud` schema.
+3. Register the GitHub OAuth App below, using the Render address, and set
+   `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. Everything except GitHub and CLI
+   linking works without them.
+4. On the website's Render service, set `NEXT_PUBLIC_BUILDER_CLOUD_URL` to the
+   portal's address and redeploy. The Join buttons then open the portal.
+
+`APP_URL` defaults to the address Render assigns. Set it if you add a custom domain.
+
 ## GitHub OAuth setup
 
 Register a GitHub OAuth App with:
@@ -54,14 +74,15 @@ as hashes, expire after seven days, and use HttpOnly/SameSite cookies (Secure on
 HTTPS). Mutating browser requests require the configured origin. CLI pairing
 separates a private device token from the visible code, expires after ten minutes,
 and can only be approved by an authenticated, GitHub-linked builder. Pairing tokens
-are consumed once. Basic SQLite-backed rate limits protect signup/login, pairing
-creation and approval. Expired ephemeral records are pruned on API requests.
+are consumed once. Rate limits per address and per email protect signup/login,
+pairing creation and approval. Expired ephemeral records are pruned on API requests.
 
 This is a single-instance starter, not a public multi-tenant hosting service.
 Production requires HTTPS, durable storage/backups with restricted filesystem
 permissions, configured GitHub OAuth, and an operational email verification and
 password recovery strategy (neither email delivery nor recovery is implemented).
-Do not deploy this SQLite configuration to an ephemeral serverless filesystem.
+SQLite is for local use only; on Render the portal refuses to start without
+`DATABASE_URL`, because the disk is wiped on every restart.
 The portal stores account/connection data only: it does not execute deployments,
 list private repositories, create fake projects, or display invented usage data.
 
@@ -74,7 +95,8 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-API tests cover persistent accounts, password hashing, session invalidation,
+Set `TEST_DATABASE_URL` to run the API tests against an empty Postgres database; CI
+runs them on both. API tests cover persistent accounts, password hashing, session invalidation,
 origin checks, missing OAuth config, mocked GitHub callback/PKCE, identity ownership,
 expired/replayed state and device tokens, oversized requests, and CLI approval.
 Browser tests run the production server, exercise account creation/login/logout,

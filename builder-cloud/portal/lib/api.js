@@ -1,27 +1,36 @@
 import { randomBytes, randomUUID, createHash, scrypt as derive, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { db } from './store.js';
+import { get, isDuplicate, run } from './store.js';
+import { findTrack } from './tracks.js';
 const scrypt = promisify(derive);
 const now = () => Math.floor(Date.now() / 1000);
 const token = () => randomBytes(32).toString('hex');
 const hash = (v) => createHash('sha256').update(v).digest('hex');
 export function origin() {
-  const url = new URL(process.env.APP_URL || 'http://localhost:3000');
+  const url = new URL(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000');
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost','127.0.0.1'].includes(url.hostname))) throw new Error('APP_URL must use HTTPS outside localhost');
   return url.origin;
 }
 export function githubReady() { return Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET); }
 function cookie(req) { return /(?:^|;\s*)sgbc_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.get('cookie') || '')?.[1]; }
-export function currentUser(req) {
+export async function currentUser(req) {
   const value = cookie(req); if (!value) return null;
-  return db().prepare('SELECT u.id,u.name,u.email,u.github_login,u.connected_at,u.created_at FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.hash=? AND s.expires>?').get(hash(value), now()) || null;
+  return await get('SELECT u.id,u.name,u.email,u.track,u.github_login,u.connected_at,u.created_at FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.hash=? AND s.expires>?',hash(value), now()) || null;
 }
 function json(body, status=200, extra={}) { return Response.json(body, {status, headers:{'Cache-Control':'no-store', ...extra}}); }
 function fail(message,status=400) { throw Object.assign(new Error(message), {status}); }
-function limit(key, max=10) {
-  db().prepare('DELETE FROM limits WHERE expires<?').run(now());
-  const row = db().prepare('INSERT INTO limits(key,count,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').get(hash(key),now()+900);
+async function limit(key, max=10) {
+  const time=now(), expires=time+900;
+  const row=await get('INSERT INTO limits(key,count,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN limits.expires<? THEN 1 ELSE limits.count+1 END, expires=CASE WHEN limits.expires<? THEN ? ELSE limits.expires END RETURNING count',hash(key),expires,time,time,expires);
   if (row.count>max) fail('Too many attempts. Try again in 15 minutes.',429);
+}
+// The proxy sets this header. A caller can forge extra entries, so per-address
+// limits are paired with a higher overall limit.
+const address=(req)=>(req.headers.get('x-forwarded-for')||'local').split(',')[0].trim();
+let pruned=0;
+async function prune() {
+  const time=now(); if(time-pruned<60) return; pruned=time;
+  for(const table of ['sessions','devices','oauth','limits']) await run(`DELETE FROM ${table} WHERE expires<?`,time);
 }
 async function body(req) {
   if (!req.headers.get('content-type')?.startsWith('application/json')) fail('Expected JSON',415);
@@ -31,87 +40,92 @@ async function body(req) {
   try { const data=JSON.parse(Buffer.concat(chunks).toString()); if(!data || Array.isArray(data) || typeof data!=='object') fail('Invalid JSON'); return data; } catch { fail('Invalid JSON'); }
 }
 function string(v) { return typeof v==='string'?v:''; }
-function requireUser(req) { const user=currentUser(req); if(!user) fail('Sign in to continue',401); return user; }
-function session(userId, req) {
-  const previous=cookie(req); if(previous) db().prepare('DELETE FROM sessions WHERE hash=?').run(hash(previous));
-  const value=token(); db().prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(value),userId,now()+604800);
+async function requireUser(req) { const user=await currentUser(req); if(!user) fail('Sign in to continue',401); return user; }
+async function session(userId, req) {
+  const previous=cookie(req); if(previous) await run('DELETE FROM sessions WHERE hash=?',hash(previous));
+  const value=token(); await run('INSERT INTO sessions VALUES(?,?,?)',hash(value),userId,now()+604800);
   return `sgbc_session=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${origin().startsWith('https:')?'; Secure':''}`;
 }
 const clearCookie=()=>`sgbc_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${origin().startsWith('https:')?'; Secure':''}`;
 function code(value) { const v=string(value).toUpperCase().replaceAll('-',''); if(!/^[A-F0-9]{8}$/.test(v)) fail('Enter the eight-character code shown in your terminal.'); return v; }
-function device(value) { const row=db().prepare('SELECT * FROM devices WHERE code=? AND expires>?').get(code(value),now()); if(!row || row.user_id) fail('This connection code has expired or was already used.'); return row; }
+async function device(value) { const row=await get('SELECT * FROM devices WHERE code=? AND expires>?',code(value),now()); if(!row || row.user_id) fail('This connection code has expired or was already used.'); return row; }
 export async function handle(req, fetcher=fetch) {
   const path=new URL(req.url).pathname;
   try {
     if(req.method==='POST' && !['/api/cli/start','/api/cli/poll'].includes(path) && req.headers.get('origin')!==origin()) fail('Request origin is not allowed',403);
-    db().prepare('DELETE FROM sessions WHERE expires<?').run(now());
-    db().prepare('DELETE FROM devices WHERE expires<?').run(now());
-    db().prepare('DELETE FROM oauth WHERE expires<?').run(now());
-    if(req.method==='GET' && path==='/api/me') return json({user:requireUser(req)});
+    await prune();
+    if(req.method==='GET' && path==='/api/me') return json({user:await requireUser(req)});
     if(req.method==='POST' && ['/api/signup','/api/login'].includes(path)) {
       const input=await body(req), email=string(input.email).trim().toLowerCase(), password=string(input.password);
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>254 || password.length<12 || password.length>128) fail('Use a valid email and a password of 12–128 characters.');
-      limit('auth-global',100); limit('auth:'+email);
+      const from=address(req);
+      await limit('auth-global',2000); await limit('auth-from:'+from,60); await limit('auth-email:'+email,50); await limit('auth:'+email+':'+from);
       if(path==='/api/signup') {
         const name=string(input.name).trim(); if(!name || name.length>80) fail('Enter your name (up to 80 characters).');
+        const track=findTrack(input.track); if(!track) fail('Choose a track to start with.');
         const salt=token(); const derived=await scrypt(password,salt,64); const id=randomUUID();
-        try { db().prepare('INSERT INTO users(id,name,email,password,created_at) VALUES(?,?,?,?,?)').run(id,name,email,`${salt}:${derived.toString('hex')}`,now()); }
-        catch(e) { if(String(e.message).includes('UNIQUE')) fail('Unable to create this account. Try signing in instead.',409); throw e; }
-        return json({ok:true},201,{'Set-Cookie':session(id,req)});
+        try { await run('INSERT INTO users(id,name,email,password,track,created_at) VALUES(?,?,?,?,?,?)',id,name,email,`${salt}:${derived.toString('hex')}`,track.id,now()); }
+        catch(e) { if(isDuplicate(e)) fail('Unable to create this account. Try signing in instead.',409); throw e; }
+        return json({ok:true},201,{'Set-Cookie':await session(id,req)});
       }
-      const user=db().prepare('SELECT * FROM users WHERE email=?').get(email);
+      const user=await get('SELECT * FROM users WHERE email=?',email);
       const [salt,saved]=(user?.password || `${'0'.repeat(64)}:${'0'.repeat(128)}`).split(':');
       const derived=await scrypt(password,salt,64);
       if(!user || !timingSafeEqual(derived,Buffer.from(saved,'hex'))) fail('Email or password is incorrect.',401);
-      return json({ok:true},200,{'Set-Cookie':session(user.id,req)});
+      return json({ok:true},200,{'Set-Cookie':await session(user.id,req)});
     }
-    if(req.method==='POST' && path==='/api/logout') { const value=cookie(req); if(value) db().prepare('DELETE FROM sessions WHERE hash=?').run(hash(value)); return json({ok:true},200,{'Set-Cookie':clearCookie()}); }
+    if(req.method==='POST' && path==='/api/logout') { const value=cookie(req); if(value) await run('DELETE FROM sessions WHERE hash=?',hash(value)); return json({ok:true},200,{'Set-Cookie':clearCookie()}); }
+    if(req.method==='POST' && path==='/api/track') {
+      const user=await requireUser(req), track=findTrack((await body(req)).track); if(!track) fail('Choose a track to start with.');
+      await run('UPDATE users SET track=? WHERE id=?',track.id,user.id);
+      return json({ok:true});
+    }
     if(req.method==='POST' && path==='/api/cli/start') {
-      limit('device-start',100); const secret=token(), userCode=randomBytes(4).toString('hex').toUpperCase();
-      db().prepare('INSERT INTO devices(hash,code,expires) VALUES(?,?,?)').run(hash(secret),userCode,now()+600);
+      await limit('device-start',1000); await limit('device-from:'+address(req),60); const secret=token(), userCode=randomBytes(4).toString('hex').toUpperCase();
+      await run('INSERT INTO devices(hash,code,expires) VALUES(?,?,?)',hash(secret),userCode,now()+600);
       return json({device_token:secret,user_code:userCode,verification_uri:`${origin()}/connect?code=${userCode}`,expires_in:600,interval:3},201);
     }
     if(req.method==='POST' && path==='/api/cli/poll') {
       const input=await body(req), secret=string(input.device_token); if(!/^[a-f0-9]{64}$/.test(secret)) fail('Invalid connection token');
-      const row=db().prepare('SELECT * FROM devices WHERE hash=? AND expires>?').get(hash(secret),now());
+      const row=await get('SELECT * FROM devices WHERE hash=? AND expires>?',hash(secret),now());
       if(!row) fail('Connection expired or already completed',410);
       if(!row.user_id) return json({status:'pending'},202);
-      const claimed=db().prepare('DELETE FROM devices WHERE hash=? RETURNING user_id').get(hash(secret));
+      const claimed=await get('DELETE FROM devices WHERE hash=? RETURNING user_id',hash(secret));
       if(!claimed) fail('Connection already completed',410);
-      const user=db().prepare('SELECT name,github_login FROM users WHERE id=?').get(claimed.user_id);
-      db().prepare('UPDATE users SET connected_at=? WHERE id=?').run(now(),claimed.user_id);
+      const user=await get('SELECT name,github_login FROM users WHERE id=?',claimed.user_id);
+      await run('UPDATE users SET connected_at=? WHERE id=?',now(),claimed.user_id);
       return json({status:'connected',name:user.name,github_login:user.github_login,portal_url:`${origin()}/portal`});
     }
     if(req.method==='POST' && path==='/api/cli/approve') {
-      const user=requireUser(req); limit("approve:"+user.id,20); const input=await body(req); const row=device(input.code);
+      const user=await requireUser(req); await limit("approve:"+user.id,20); const input=await body(req); const row=await device(input.code);
       if(!user.github_login) fail('Connect GitHub before approving this CLI.',409);
-      const changed=db().prepare('UPDATE devices SET user_id=? WHERE hash=? AND user_id IS NULL').run(user.id,row.hash);
-      if(!changed.changes) fail('Connection was already approved',409);
+      const changed=await run('UPDATE devices SET user_id=? WHERE hash=? AND user_id IS NULL',user.id,row.hash);
+      if(!changed) fail('Connection was already approved',409);
       return json({ok:true});
     }
     if(req.method==='POST' && path==='/api/github/start') {
-      const user=requireUser(req); if(!githubReady()) fail('GitHub connection is not configured yet. Ask the operator to configure the GitHub OAuth app.',503);
-      const input=await body(req); const userCode=input.code?device(input.code).code:'';
+      const user=await requireUser(req); if(!githubReady()) fail('GitHub connection is not configured yet. Ask the operator to configure the GitHub OAuth app.',503);
+      const input=await body(req); const userCode=input.code?(await device(input.code)).code:'';
       const state=token(), verifier=token();
-      db().prepare('INSERT INTO oauth VALUES(?,?,?,?,?,?)').run(hash(state),hash(cookie(req)),user.id,verifier,userCode,now()+600);
+      await run('INSERT INTO oauth VALUES(?,?,?,?,?,?)',hash(state),hash(cookie(req)),user.id,verifier,userCode,now()+600);
       const params=new URLSearchParams({client_id:process.env.GITHUB_CLIENT_ID,redirect_uri:`${origin()}/api/github/callback`,scope:'read:user',state,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'});
       return json({url:`https://github.com/login/oauth/authorize?${params}`});
     }
     if(req.method==='GET' && path==='/api/github/callback') {
-      const user=requireUser(req), url=new URL(req.url), state=url.searchParams.get('state')||'';
-      const row=db().prepare('SELECT * FROM oauth WHERE hash=? AND expires>? AND session_hash=? AND user_id=?').get(hash(state),now(),hash(cookie(req)),user.id);
+      const user=await requireUser(req), url=new URL(req.url), state=url.searchParams.get('state')||'';
+      const row=await get('SELECT * FROM oauth WHERE hash=? AND expires>? AND session_hash=? AND user_id=?',hash(state),now(),hash(cookie(req)),user.id);
       if(!row) fail('GitHub connection expired or state did not match. Start again.',403);
-      db().prepare('DELETE FROM oauth WHERE hash=?').run(hash(state));
+      if(!await run('DELETE FROM oauth WHERE hash=?',hash(state))) fail('GitHub connection was already used. Start again.',403);
       if(url.searchParams.has('error') || !url.searchParams.get('code')) return Response.redirect(`${origin()}/connect?error=denied${row.code?'&code='+row.code:''}`,303);
       const exchanged=await fetcher('https://github.com/login/oauth/access_token',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({client_id:process.env.GITHUB_CLIENT_ID,client_secret:process.env.GITHUB_CLIENT_SECRET,code:url.searchParams.get('code'),redirect_uri:`${origin()}/api/github/callback`,code_verifier:row.verifier}),signal:AbortSignal.timeout(10000)});
       const credentials=await exchanged.json(); if(!exchanged.ok || !credentials.access_token) fail('GitHub authorization failed. Please try again.',502);
       const result=await fetcher('https://api.github.com/user',{headers:{Authorization:`Bearer ${credentials.access_token}`,Accept:'application/vnd.github+json','User-Agent':'sgbc-portal'},signal:AbortSignal.timeout(10000)});
       const profile=await result.json(); if(!result.ok || !Number.isSafeInteger(profile.id) || !/^[a-zA-Z0-9-]{1,39}$/.test(profile.login)) fail('Unable to verify GitHub identity',502);
-      try { db().prepare('UPDATE users SET github_id=?,github_login=? WHERE id=?').run(String(profile.id),profile.login,user.id); }
-      catch(e) { if(String(e.message).includes('UNIQUE')) fail('This GitHub account is already connected to another builder.',409); throw e; }
+      try { await run('UPDATE users SET github_id=?,github_login=? WHERE id=?',String(profile.id),profile.login,user.id); }
+      catch(e) { if(isDuplicate(e)) fail('This GitHub account is already connected to another builder.',409); throw e; }
       // Identity only: never persist GitHub access tokens or request repository scopes.
       return Response.redirect(`${origin()}/${row.code?'connect?code='+row.code:'portal'}`,303);
     }
     return json({error:'Not found'},404);
-  } catch(e) { return json({error:e.status?e.message:'Something went wrong. Please try again.'},e.status||500); }
+  } catch(e) { if(!e.status) console.error('[portal]',path,e); return json({error:e.status?e.message:'Something went wrong. Please try again.'},e.status||500); }
 }
