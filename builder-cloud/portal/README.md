@@ -37,7 +37,7 @@ unavailable. The portal is accessible immediately after signup, with setup statu
 
 Builders choose a track when they sign up, and can change it from the workspace. There
 is one per team on the website, each with an ordered path through the curriculum.
-`/signup?track=validators` preselects one; the IDs are in `lib/tracks.js`.
+`/signup?track=tokenization` preselects one; the IDs are in `lib/tracks.js`.
 An account without a track is asked to choose one before the workspace opens.
 
 ## Host on Render

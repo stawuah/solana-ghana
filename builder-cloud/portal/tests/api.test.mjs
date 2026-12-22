@@ -12,11 +12,11 @@ process.env.GITHUB_CLIENT_ID='test-client';process.env.GITHUB_CLIENT_SECRET='tes
 const {handle}=await import('../lib/api.js');
 const {get,run,close}=await import('../lib/store.js');
 const request=(path,data,cookie='',method='POST',origin='http://localhost:3000')=>new Request('http://localhost:3000'+path,{method,headers:{'Content-Type':'application/json',Origin:origin,Cookie:cookie},...(method==='GET'?{}:{body:JSON.stringify(data||{})})});
-const payload={name:'Akosua Mensah',email:'akosua@example.com',password:'correct-test-password',track:'validators'};
+const payload={name:'Akosua Mensah',email:'akosua@example.com',password:'correct-test-password',track:'tokenization'};
 let session;
 test('account, OAuth and CLI connection lifecycle',async()=>{
  let res=await handle(request('/api/signup',payload));assert.equal(res.status,201);session=res.headers.get('set-cookie').split(';')[0];assert.ok(res.headers.get('set-cookie').includes('HttpOnly'));
- const user=(await (await handle(request('/api/me',null,session,'GET'))).json()).user;assert.equal(user.email,payload.email);assert.equal(user.track,'validators');
+ const user=(await (await handle(request('/api/me',null,session,'GET'))).json()).user;assert.equal(user.email,payload.email);assert.equal(user.track,'tokenization');
  assert.equal((await handle(request('/api/signup',{...payload,email:'none@example.com',track:'unknown'}))).status,400);
  assert.equal((await handle(request('/api/track',{track:'unknown'},session))).status,400);
  assert.equal((await handle(request('/api/track',{track:'mobile-consumer'}))).status,401);
