@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, createHash, scrypt as derive, timingSafeEqual 
 import { promisify } from 'node:util';
 import { get, isDuplicate, run } from './store.js';
 import { findTrack } from './tracks.js';
+import { mailReady, sendReset } from './mail.js';
 const scrypt = promisify(derive);
 const now = () => Math.floor(Date.now() / 1000);
 const token = () => randomBytes(32).toString('hex');
@@ -30,7 +31,7 @@ const address=(req)=>(req.headers.get('x-forwarded-for')||'local').split(',')[0]
 let pruned=0;
 async function prune() {
   const time=now(); if(time-pruned<60) return; pruned=time;
-  for(const table of ['sessions','devices','oauth','limits']) await run(`DELETE FROM ${table} WHERE expires<?`,time);
+  for(const table of ['sessions','devices','oauth','resets','limits']) await run(`DELETE FROM ${table} WHERE expires<?`,time);
 }
 async function body(req) {
   if (!req.headers.get('content-type')?.startsWith('application/json')) fail('Expected JSON',415);
@@ -40,6 +41,9 @@ async function body(req) {
   try { const data=JSON.parse(Buffer.concat(chunks).toString()); if(!data || Array.isArray(data) || typeof data!=='object') fail('Invalid JSON'); return data; } catch { fail('Invalid JSON'); }
 }
 function string(v) { return typeof v==='string'?v:''; }
+const validEmail=(v)=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && v.length<=254;
+const validPassword=(v)=>v.length>=12 && v.length<=128;
+async function hashPassword(password) { const salt=token(); return `${salt}:${(await scrypt(password,salt,64)).toString('hex')}`; }
 async function requireUser(req) { const user=await currentUser(req); if(!user) fail('Sign in to continue',401); return user; }
 async function session(userId, req) {
   const previous=cookie(req); if(previous) await run('DELETE FROM sessions WHERE hash=?',hash(previous));
@@ -57,14 +61,14 @@ export async function handle(req, fetcher=fetch) {
     if(req.method==='GET' && path==='/api/me') return json({user:await requireUser(req)});
     if(req.method==='POST' && ['/api/signup','/api/login'].includes(path)) {
       const input=await body(req), email=string(input.email).trim().toLowerCase(), password=string(input.password);
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>254 || password.length<12 || password.length>128) fail('Use a valid email and a password of 12–128 characters.');
+      if(!validEmail(email) || !validPassword(password)) fail('Use a valid email and a password of 12–128 characters.');
       const from=address(req);
       await limit('auth-global',2000); await limit('auth-from:'+from,60); await limit('auth-email:'+email,50); await limit('auth:'+email+':'+from);
       if(path==='/api/signup') {
         const name=string(input.name).trim(); if(!name || name.length>80) fail('Enter your name (up to 80 characters).');
         const track=findTrack(input.track); if(!track) fail('Choose a track to start with.');
-        const salt=token(); const derived=await scrypt(password,salt,64); const id=randomUUID();
-        try { await run('INSERT INTO users(id,name,email,password,track,created_at) VALUES(?,?,?,?,?,?)',id,name,email,`${salt}:${derived.toString('hex')}`,track.id,now()); }
+        const stored=await hashPassword(password), id=randomUUID();
+        try { await run('INSERT INTO users(id,name,email,password,track,created_at) VALUES(?,?,?,?,?,?)',id,name,email,stored,track.id,now()); }
         catch(e) { if(isDuplicate(e)) fail('Unable to create this account. Try signing in instead.',409); throw e; }
         return json({ok:true},201,{'Set-Cookie':await session(id,req)});
       }
@@ -73,6 +77,33 @@ export async function handle(req, fetcher=fetch) {
       const derived=await scrypt(password,salt,64);
       if(!user || !timingSafeEqual(derived,Buffer.from(saved,'hex'))) fail('Email or password is incorrect.',401);
       return json({ok:true},200,{'Set-Cookie':await session(user.id,req)});
+    }
+    if(req.method==='POST' && path==='/api/forgot') {
+      if(!mailReady()) fail('Password reset emails are not switched on yet. Ask the organisers for help.',503);
+      const email=string((await body(req)).email).trim().toLowerCase(); if(!validEmail(email)) fail('Enter a valid email address.');
+      await limit('forgot-global',200); await limit('forgot-from:'+address(req),20); await limit('forgot-email:'+email,3);
+      const user=await get('SELECT id FROM users WHERE email=?',email);
+      if(user) {
+        const secret=token(); await run('INSERT INTO resets VALUES(?,?,?)',hash(secret),user.id,now()+3600);
+        // After the #, so the secret never reaches server logs or Referer headers.
+        try { await sendReset(email,`${origin()}/reset#${secret}`,fetcher); }
+        catch(e) { console.error('[portal] reset email failed',e.message); fail('We could not send the email. Please try again later.',502); }
+      }
+      // The same answer either way, so this form does not reveal who has an account.
+      return json({ok:true});
+    }
+    if(req.method==='POST' && path==='/api/reset') {
+      const input=await body(req), secret=string(input.token), password=string(input.password);
+      if(!validPassword(password)) fail('Use a password of 12–128 characters.');
+      await limit('reset-from:'+address(req),60);
+      const stored=await hashPassword(password);
+      const claimed=/^[a-f0-9]{64}$/.test(secret) && await get('DELETE FROM resets WHERE hash=? AND expires>? RETURNING user_id',hash(secret),now());
+      if(!claimed) fail('This reset link has expired or was already used. Ask for a new one.',410);
+      const id=claimed.user_id;
+      await run('UPDATE users SET password=? WHERE id=?',stored,id);
+      // Whoever knew the old password loses access everywhere.
+      for(const table of ['sessions','devices','oauth','resets']) await run(`DELETE FROM ${table} WHERE user_id=?`,id);
+      return json({ok:true},200,{'Set-Cookie':await session(id,req)});
     }
     if(req.method==='POST' && path==='/api/logout') { const value=cookie(req); if(value) await run('DELETE FROM sessions WHERE hash=?',hash(value)); return json({ok:true},200,{'Set-Cookie':clearCookie()}); }
     if(req.method==='POST' && path==='/api/track') {

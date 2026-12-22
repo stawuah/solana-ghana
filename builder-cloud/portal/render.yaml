@@ -19,6 +19,11 @@ services:
       # Set these in the Render dashboard, not here.
       - key: DATABASE_URL
         sync: false
+      # Password reset emails. RESEND_FROM must use a domain verified in Resend.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        sync: false
       - key: GITHUB_CLIENT_ID
         sync: false
       - key: GITHUB_CLIENT_SECRET

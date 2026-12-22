@@ -38,3 +38,4 @@ h1,h2,h3{font-family:'Space Grotesk','Inter',Arial,sans-serif;font-weight:600}h1
 @media(max-width:600px){.account-card{padding:24px 20px}}
 .landing-footer p{color:var(--on-page)}.connect-page h1 em{color:#2b0f75;-webkit-text-fill-color:#2b0f75}
 .workspace-footer{margin-top:28px;border-color:#160b3033}
+.auth-form .forgot{text-align:right;margin:-8px 0 20px}.auth-form .notice b{overflow-wrap:anywhere}
