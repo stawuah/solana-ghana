@@ -10,23 +10,31 @@
 .track-card{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:24px;margin-bottom:24px;padding:28px 35px;border:1px solid var(--line);border-radius:18px;background:var(--paper)}.track-card h2{margin:0 0 6px;font-size:30px}.track-card p{margin:0 0 8px}.track-actions{display:flex;flex-wrap:wrap;align-items:center;gap:20px}
 @media(max-width:600px){.track-card{padding:24px 20px}}
 
-/* Same dark Solana theme as the community website. */
-:root{--ink:#f4f2fb;--cream:#0a0a11;--paper:#13131d;--muted:#aaa7bb;--line:#ffffff24;--violet:#9945ff;--accent-text:linear-gradient(110deg,#bd8dff,#14f195);--green:#14f195;--raised:#1a1a27;color-scheme:dark}
-body{font:16px/1.55 'Inter',Arial,sans-serif;background:radial-gradient(620px 460px at 90% 80px,#9945ff40,transparent 70%),radial-gradient(520px 400px at 0 560px,#14f1951c,transparent 70%),var(--cream) no-repeat}
+/* Builder Cloud: a purple gradient page with white cards. Text placed directly on
+   the gradient stays dark, because white is too faint on its lighter end. */
+:root{--ink:#160b30;--cream:#d397fa;--paper:#fff;--muted:#5b5270;--line:#e4dcf3;--violet:#5f3dd0;--green:#5f3dd0;--page:linear-gradient(90deg,#d397fa 0%,#8364e8 100%);--accent-blend:linear-gradient(90deg,#d397fa,#8364e8);--accent-text:linear-gradient(#5f3dd0,#5f3dd0);--on-page:#160b30;color-scheme:light}
+html{min-height:100%;background:var(--page)}
+body{font:16px/1.55 'Inter',Arial,sans-serif;background:none}
 h1,h2,h3{font-family:'Space Grotesk','Inter',Arial,sans-serif;font-weight:600}h1{font-size:clamp(48px,6vw,88px)}
 .auth-story h1{font-size:clamp(52px,5.6vw,84px)}
-.eyebrow,.star,.step-icon,.early-badge{color:#bd8dff}
-.ink{background:var(--accent-blend);color:#0a0a11}.solana{color:#0a0a11}
-.landing-header{background:#13131dcc;border-color:var(--line)}
-.orbit{background:var(--accent-blend);opacity:.55}.terminal-card{background:#07070c;border:1px solid var(--line);box-shadow:0 35px 70px #0008}
-.terminal-bar,.terminal-bar span:first-child,.terminal-bottom{color:var(--muted)}.terminal-card pre span,.terminal-card pre b{color:#14f195}
-.floating-label{background:var(--raised);border:1px solid var(--line)}
-.auth-story{background:radial-gradient(600px 420px at 10% 0,#9945ff59,transparent 70%),radial-gradient(520px 420px at 90% 100%,#14f19529,transparent 70%),#0e0e17}
-.auth-form input,.auth-form .track,.connect-card{background:#ffffff0d;border-color:#ffffff38;color:var(--ink)}.auth-form .track:has(input:checked){background:#9945ff33;border-color:#bd8dff}
-::placeholder{color:#9d9ab0;opacity:1}
-.notice{background:var(--raised);border-color:var(--line)}.notice.error{color:#ffb3b3;background:#3a1620;border-color:#7a2f3f}
-.sidebar{background:#0e0e17}.nav-item.active{color:var(--ink)}.user-chip>span{background:var(--violet);color:#fff}
-.onboarding,.empty-state,.account-card{background:var(--paper);border-color:var(--line)}
-.command{background:#07070c;color:#a8f6d7;border:1px solid var(--line)}.command code{font-family:ui-monospace,Menlo,monospace}
-.check{border-color:#ffffff55;color:var(--muted)}.check.done{color:#0a0a11}.empty-icon{color:var(--muted)}
-.adinkra{border-radius:50%}.account-card{padding:28px 35px;border:1px solid var(--line);border-radius:18px}.auth-form input::placeholder{font-weight:400}.auth-form input{font-weight:400}@media(max-width:600px){.account-card{padding:24px 20px}}
+:is(.hero-copy,.auth-story,.connect-page,.welcome) :is(h1 em){color:#3b1696;background:none;-webkit-text-fill-color:#3b1696}
+:is(.hero-copy,.auth-story,.connect-page,.welcome)>:is(p,.eyebrow),.auth-story :is(.lede,.eyebrow,.community-tag,.star,.story-footer),.section-heading .muted-label,.workspace-header,.workspace-header b,.workspace-footer,.workspace-footer span{color:var(--on-page);background:none;-webkit-text-fill-color:currentColor}
+.button.ink,.button.solana{background:var(--violet);color:#fff}
+:is(.hero,.landing-header) .button:is(.ink,.solana){background:var(--ink)}
+.button:hover{box-shadow:0 10px 26px #160b3038}
+.landing-header{background:#fff;border-color:#fff;box-shadow:0 12px 36px #160b3024;max-width:min(1280px,calc(100% - 32px))}
+.orbit{background:#fff;opacity:.35}.adinkra{border-radius:50%}
+.terminal-card{background:#160b30;box-shadow:0 35px 70px #160b3059}.terminal-bar,.terminal-bar span:first-child,.terminal-bottom{color:#c9bde6}.terminal-card pre span,.terminal-card pre b{color:#d397fa}
+.auth-story{background:none}.auth-panel{box-shadow:0 0 60px #160b3026}
+.auth-form input{border-color:#8d82a8;font-weight:400}.auth-form input::placeholder{color:#6d6485;opacity:1;font-weight:400}
+.auth-form .track{border-color:#cfc3e8}.auth-form .track:has(input:checked){border-color:var(--violet);background:#f5efff}
+.notice{background:#f5efff;border-color:#d9caf5}
+.sidebar{border-color:#fff}.nav-item.active{background:#f0e6ff;color:#4a27b3}.user-chip>span{background:var(--violet);color:#fff}
+.workspace-header{border-color:#160b3033}
+.onboarding,.track-card,.empty-state,.account-card,.connect-card{background:#fff;border:1px solid #fff;border-radius:20px;box-shadow:0 14px 40px #160b301f}
+.empty-state{border:1px dashed #bca9e4}.account-card{padding:28px 35px}
+.command{background:#160b30;color:#ecdcff}.command code{font-family:ui-monospace,Menlo,monospace}
+.check{border-color:#8d82a8;color:var(--muted)}.check.done{color:#fff}.empty-icon{color:var(--violet)}
+@media(max-width:600px){.account-card{padding:24px 20px}}
+.landing-footer p{color:var(--on-page)}.connect-page h1 em{color:#2b0f75;-webkit-text-fill-color:#2b0f75}
+.workspace-footer{margin-top:28px;border-color:#160b3033}
