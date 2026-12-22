@@ -1,41 +1,60 @@
 # Rust-to-Solana Memory
 
-A hands-on learning path for building the Rust knowledge, Solana mental
-models, and security habits needed to design, build, and ship production-grade
-on-chain programs with Anchor — from first principles up through the
-economic, security, and operational judgment expected of a mid-to-senior
-protocol engineer.
+**A hands-on path from Rust basics to production Solana programs: 98 exercises across four tracks.**
 
-The repository teaches concepts across four connected stages:
+You learn by completing small functions until their tests pass. Each exercise has its
+own README, numbered steps in the source, and tests that show what correct means. The
+aim is not to memorise framework syntax. It is to understand why the Solana runtime
+needs each check, and how a protocol can break even when its code compiles.
 
-1. `rustlings-core` develops practical Rust fluency through small test-driven
-   exercises.
-2. `anchor-core` translates those Rust concepts into Solana accounts, state
-   transitions, validation, PDAs, CPIs, account sizing, errors, and compute.
-3. `protocol-core` builds on Anchor Core to reach production readiness —
-   economic modeling, oracle integration, MEV resistance, cross-program
-   security, governance, deployment operations, security review methodology,
-   fuzz testing, zero-knowledge proofs, and optimization.
-4. `systems-core` covers the off-chain and validator side — concurrency,
-   message passing, durability, failure handling, consensus, Solana validator
-   internals, and async Rust with tokio — taking a learner from junior to
-   senior protocol engineer.
+## The tracks
 
-The goal is not to memorize framework syntax. It is to understand what the
-code does, why the Solana runtime requires each check, why a protocol's
-economics can break even when its code compiles cleanly, and how a system
-remains correct — and solvent — when callers, markets, and oracles all behave
-adversarially.
+| Track | Exercises | What you learn | Start when |
+| --- | --- | --- | --- |
+| [Rustlings Core](rustlings-core/README.md) | 16 | Practical Rust through protocol-style examples | You are new to Rust |
+| [Anchor Core](anchor-core/README.md) | 10 | Accounts, PDAs, CPIs, validation, compute | Rustlings Core passes |
+| [Protocol Core](protocol-core/README.md) | 48 | Economics, oracles, MEV, security, fuzzing, ZK | Anchor Core passes |
+| [Systems Core](systems-core/README.md) | 24 | Concurrency, durability, consensus, validator internals | Rustlings Core passes |
 
-## Learning tracks
+## Quick start
 
-### Rustlings Core
+Install [Rust](https://rustup.rs), then run the first exercise:
 
-[`rustlings-core`](rustlings-core/README.md) contains focused Rust exercises
-with tests, a local README in every exercise folder, and numbered
-implementation guidance beside each `todo!()`.
+```bash
+git clone https://github.com/stawuah/solana-ghana.git
+cd solana-ghana/curriculum/rustlings-core
+cargo test -p ex01-let-mut
+```
 
-Topics include:
+The first few Rust exercises are already solved, so you can see what a finished one
+looks like. Your first unsolved exercise is the first one that still contains
+`todo!()`.
+
+**Failing tests are expected.** Unfinished exercises panic at `todo!()` until you
+complete them, so test one exercise at a time with `-p` rather than a whole track.
+
+## How to study
+
+For each exercise, in any track:
+
+1. Read the exercise folder's `README.md`.
+2. Read the function signatures and tests in `src/lib.rs`.
+3. Predict ownership, state changes, success, and failure cases.
+4. Follow the numbered coding map beside each `todo!()`.
+5. Implement one function at a time.
+6. Run only that package's tests until it passes.
+7. Add at least one boundary or adversarial test of your own.
+8. Explain the Solana (or, in Protocol Core, the economic/security) connection
+   before continuing. If you can't explain *why* the check exists, re-read
+   the module README before moving on.
+
+Systems Core can run in parallel with Anchor Core and Protocol Core. Its
+[README](systems-core/README.md) has a 16-week plan that interleaves them.
+
+## What each track covers
+
+<details>
+<summary><strong>Rustlings Core</strong>: Rust fluency</summary>
 
 - bindings, mutability, ownership, and borrowing;
 - string slices, byte slices, and UTF-8 boundaries;
@@ -47,17 +66,10 @@ Topics include:
 - lifetimes and borrowed contexts;
 - checked arithmetic, wide intermediates, fixed-point units, and rounding.
 
-These concepts are taught with protocol-oriented examples such as vaults,
-positions, markets, transfers, authority relationships, capacity limits, and
-balance accounting.
+</details>
 
-### Anchor Core
-
-[`anchor-core`](anchor-core/README.md) maps Rust reasoning to simplified
-Solana and Anchor models. Every exercise also includes its own README and
-coding steps in the source.
-
-Topics include:
+<details>
+<summary><strong>Anchor Core</strong>: the Solana account model</summary>
 
 - programs versus persistent state accounts;
 - account owners, signers, authorities, and writable accounts;
@@ -70,19 +82,10 @@ Topics include:
 - protocol error codes and transaction failure;
 - compute budgets and worst-case execution.
 
-The exercises use small Rust models before introducing full framework
-machinery. This keeps the runtime behavior and security purpose of each
-Anchor constraint visible.
+</details>
 
-### Protocol Core
-
-[`protocol-core`](protocol-core/README.md) is where the curriculum moves from
-"writing correct Anchor code" to "reasoning like the engineer responsible for
-real money." Every exercise still follows the same `todo!()` + README + test
-pattern, but each module is anchored to a real exploit class or production
-failure mode, not just an API surface.
-
-Topics include:
+<details>
+<summary><strong>Protocol Core</strong>: reasoning about real money</summary>
 
 - fixed-point economic modeling: rounding direction, share-based vault
   accounting, fee accrual, slippage, interest curves, liquidation math, and
@@ -105,16 +108,10 @@ Topics include:
 - optimization: account layout, zero-copy deserialization, compute unit
   profiling, and instruction batching.
 
-### Systems Core
+</details>
 
-[`systems-core`](systems-core/README.md) is the track for everything outside
-the program: the threads, queues, disks, networks and consensus rules that
-production Solana infrastructure is built from. It has a junior → mid → senior
-→ staff roadmap, a [function-signature blueprint](systems-core/SIGNATURES.md)
-(what to use when, and what not to), 24 exercises in the same `todo!()` +
-README + test format, and six [capstones](systems-core/CAPSTONES.md).
-
-Topics include:
+<details>
+<summary><strong>Systems Core</strong>: everything outside the program</summary>
 
 - scoped and owned threads, `Send`/`Sync`/`'static`, panic handling;
 - lock ordering, atomics and memory ordering, snapshot swapping;
@@ -126,10 +123,14 @@ Topics include:
   gossip CRDTs, and Proof of History verification;
 - tokio actors and bounded concurrent fan-out.
 
-It includes `strand`, a lab crate that rebuilds `Arc`, `Mutex`, channels,
-`select!` and a tiny async executor from atomics, with runnable examples.
+It includes [`strand`](systems-core/strand/README.md), a lab crate that rebuilds `Arc`,
+`Mutex`, channels, `select!` and a tiny async executor from atomics.
 
-## How the three tracks connect
+</details>
+
+## How the skills build up
+
+Systems Core runs alongside this progression and covers the off-chain side.
 
 | Rust / Anchor skill          | Junior application (Anchor Core)                    | Production application (Protocol Core)                  |
 | ----------------------------- | ---------------------------------------------------- | --------------------------------------------------------- |
@@ -144,135 +145,31 @@ It includes `strand`, a lab crate that rebuilds `Arc`, `Mutex`, channels,
 | CPI                            | One constrained cross-program call                   | Multi-hop CPI graphs and arbitrary-CPI exploit defense        |
 | Tests                          | Proving authorization, boundaries, and invariants    | Fuzzing, adversarial testing, and mock security audits        |
 
-## How to study
+## Capstones
 
-Work through the tracks **in order** — Rustlings Core, then Anchor Core, then
-Protocol Core. Each track assumes the previous one is fully passing.
+When the exercises feel comfortable, build something whole:
 
-```
-cd rustlings-core
-cargo test -p ex01-let-mut
-```
+- [Ten Protocol Core capstones](protocol-core/CAPSTONES.md), from an
+  overcollateralized stablecoin to a fuzzed and audited mystery vault
+- [Six Systems Core capstones](systems-core/CAPSTONES.md), including a mini TPU, a
+  Raft key-value store and a consensus simulator
 
-For each exercise, in any track:
+## Reference
 
-1. Read the exercise folder's `README.md`.
-2. Read the function signatures and tests in `src/lib.rs`.
-3. Predict ownership, state changes, success, and failure cases.
-4. Follow the numbered coding map beside each `todo!()`.
-5. Implement one function at a time.
-6. Run only that package's tests until it passes.
-7. Add at least one boundary or adversarial test of your own.
-8. Explain the Solana (or, in Protocol Core, the economic/security) connection
-   before continuing. If you can't explain *why* the check exists, re-read
-   the module README before moving on.
+- [Glossary](GLOSSARY.md): Rust, Solana, DeFi, MEV and cryptography terms in plain language
+- [Rust and Anchor cheat sheet](rustlings-core/RUST-ANCHOR-CHEAT-SHEET.md)
+- [Systems function signatures](systems-core/SIGNATURES.md): what to use, and when not to
 
-Move to Anchor Core only after Rustlings Core is fully passing:
+## What this will and won't do
 
-```
-cd ../anchor-core
-cargo test -p ex01-account-as-state
-```
+Working through the tracks thoughtfully builds the judgment behind practical,
+mid-level protocol engineering: economic invariants, oracle risk, MEV, cross-program
+trust and testing your own code adversarially.
 
-Move to Protocol Core only after Anchor Core is fully passing:
+It does not replace deployment history, live incident experience or an independent
+security review. Get all three before trusting your code with real funds.
 
-```
-cd ../protocol-core
-cargo test -p ex01-fixed-point-basics
-```
+## Related
 
-Start Systems Core once Rustlings Core is passing. It can run in parallel
-with Anchor Core and Protocol Core (its README has a 16-week plan that
-interleaves them):
-
-```
-cd ../systems-core
-cargo test -p ex01-scoped-parallel-sum
-```
-
-Run an entire track only after its unfinished exercises have been completed:
-
-```
-cargo test --workspace
-```
-
-## Appendix
-
-A full glossary of Rust, Solana, Anchor, DeFi, oracle, MEV, cryptography, and
-testing terminology used across all three tracks lives in
-[`GLOSSARY.md`](GLOSSARY.md). Each term is defined in plain language, followed
-by a one-line note on why it matters in this curriculum. Consult it whenever
-an exercise README uses a term you haven't seen defined yet — the exercises
-assume you'll look terms up rather than front-loading a glossary read before
-you start.
-
-## What this repository seeks to achieve
-
-By the end of Rustlings Core and Anchor Core, a learner should be able to:
-
-- write idiomatic Rust without guessing about moves, borrows, or lifetimes;
-- model protocol state and legal transitions with structs and enums;
-- handle malformed input through precise errors instead of panics;
-- use bounded collections and predictable iteration;
-- implement overflow-safe integer and fixed-point arithmetic;
-- distinguish an account address, account owner, signer, and protocol
-  authority;
-- explain why each Anchor account constraint exists;
-- derive and validate PDA-based state identities;
-- reason about privileges and failures across a CPI;
-- calculate maximum serialized account space;
-- identify instruction invariants and test hostile account substitution;
-- consider replay, duplicate accounts, compute ceilings, and privacy leakage.
-
-By the end of Protocol Core, a learner should additionally be able to:
-
-- model share-based vault accounting and defend against donation attacks;
-- defend an oracle-dependent protocol against staleness and price
-  manipulation;
-- recognize and defend against sandwich attacks and other MEV, and explain
-  when confidential transfers or commit-reveal patterns are the right
-  mitigation;
-- trace signer privilege and validate account identity across multi-hop CPI;
-- design multisig- and timelock-gated governance for sensitive instructions;
-- run a real devnet deployment pipeline and monitor it in production;
-- read a professional security audit and conduct a credible mock audit of
-  someone else's program;
-- write and run a Trident fuzz suite against their own protocol, and turn a
-  discovered bug into a permanent regression test;
-- explain what a zero-knowledge proof does and does not prove, and reason
-  about when ZK is worth its cost versus a simpler mechanism;
-- profile and reduce an instruction's compute unit cost.
-
-Completing all three tracks thoughtfully can move a learner from basic Rust
-syntax through junior-level Anchor development into practical **mid-level
-Solana protocol engineering** — able to reason about economic invariants,
-oracle risk, MEV, and cross-program trust boundaries, and to run a fuzzing and
-mock-audit pass on their own code before anyone else sees it.
-
-Reaching **senior-level, production-custody readiness** additionally requires
-real deployment history, incident response experience under live conditions,
-and independent third-party security review. This repository is designed to
-build the judgment those experiences require — it is not a substitute for
-having lived through them. Typing solutions mechanically will provide limited
-value at any level. Predicting behavior, explaining compiler and runtime
-errors, adding adversarial tests, and building a project from scratch will
-produce much stronger results than following the numbered hints alone.
-
-## Suggested capstones
-
-Protocol Core includes ten capstone specifications, ranging from an
-overcollateralized stablecoin to a fuzzed-and-audited "mystery vault." See
-[`protocol-core/CAPSTONES.md`](protocol-core/CAPSTONES.md) for the full list.
-
-Each capstone requires, at minimum:
-
-- deployment to devnet, not just localnet;
-- a written document listing every invariant and trust boundary;
-- a Trident fuzz suite run against the finished program;
-- tests for wrong signer, owner, PDA, program ID, mint, duplicate accounts,
-  overflow, invalid state, replay, CPI failure, and maximum-size inputs.
-
-If you can implement a capstone without copying, explain every constraint,
-defend each failure test, and describe what would need to happen before you'd
-trust it with real funds, you have built a solid foundation for
-production-oriented Solana protocol engineering.
+- [Community website](../README.md): its courses are based on this curriculum
+- [maxcth](https://github.com/stawuah/maxcth): a small Token-2022 practice program

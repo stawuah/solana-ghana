@@ -1,8 +1,14 @@
-name: CI
+name: Builder Cloud
 
 on:
   push:
+    paths:
+      - 'builder-cloud/**'
+      - '.github/workflows/builder-cloud.yml'
   pull_request:
+    paths:
+      - 'builder-cloud/**'
+      - '.github/workflows/builder-cloud.yml'
   workflow_dispatch:
 
 permissions:
@@ -17,6 +23,9 @@ jobs:
     name: Rust and CLI checks
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: builder-cloud
     env:
       CARGO_TERM_COLOR: always
       RUSTUP_TOOLCHAIN: 1.95.0

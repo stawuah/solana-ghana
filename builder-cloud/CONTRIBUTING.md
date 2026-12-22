@@ -7,8 +7,8 @@ Solana Ghana Builder Cloud runs code on a host shared by the whole community, so
 You need a Rust toolchain. Nothing else.
 
 ```bash
-git clone https://github.com/stawuah/sgbc.git
-cd sgbc
+git clone https://github.com/stawuah/solana-ghana.git
+cd solana-ghana/builder-cloud
 cargo test
 cargo build
 ```

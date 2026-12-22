@@ -1,72 +1,62 @@
 # Solana Ghana Builder Cloud
 
-A lightweight deployment platform for builders in the Solana Ghana community.
+[![CI](https://github.com/stawuah/solana-ghana/actions/workflows/builder-cloud.yml/badge.svg)](https://github.com/stawuah/solana-ghana/actions/workflows/builder-cloud.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Solana Ghana Builder Cloud provides shared infrastructure for builders to deploy, host, and ship Solana projects without managing their own VPS.
+**A lightweight deployment platform for Solana Ghana builders. One YAML file per project, no Docker.**
 
-The goal is simple:
+`sgbc` reads a project's configuration and generates what a deploy needs: hardened
+systemd units, Caddy routes, and an ordered plan you can review before anything
+touches a server.
 
-**Build → Push to GitHub → Deploy → Ship. 🇬🇭**
+> **Status: Phase 1.** `sgbc` validates, generates and previews. It does not run
+> deployments yet, and there is no hosted service to sign up for.
 
-## What it provides
+[Quick start](#quick-start) · [Commands](#commands) · [Configuration](#configuration) · [Security](#security-model) · [Roadmap](#roadmap) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
-Builders can deploy applications such as:
+## Why
 
-- Frontends
-- Node.js / TypeScript backends
-- Rust services
-- APIs
-- MCP servers
-- Bots and workers
-- Indexers and supporting services
+Solana programs deploy to Solana. Everything around them (frontends, APIs, MCP
+servers, bots, workers, indexers) still needs a home. Builder Cloud aims to give
+the community shared infrastructure, so a builder doesn't have to learn VPS setup,
+SSH, reverse proxies and TLS before shipping a first project.
 
-Smart contracts remain deployed directly to Solana. The Builder Cloud is primarily for the off-chain infrastructure around those projects.
+## Quick start
 
-## Architecture
+You need a recent stable [Rust toolchain](https://rustup.rs) (CI uses 1.95.0).
 
-```
-                    GitHub
-                       │
-                       ▼
-              Deployment System
-                       │
-                 ┌─────┴─────┐
-                 │            │
-              Build        Configure
-                 │            │
-                 └─────┬──────┘
-                       ▼
-                    systemd
-                       │
-                 Builder App
-                       │
-                       ▼
-                     Caddy
-                       │
-                       ▼
-              Cloudflare / DNS
-                       │
-                       ▼
-          project.solanaghana.dev
+```bash
+git clone https://github.com/stawuah/solana-ghana.git
+cd solana-ghana/builder-cloud
+cargo install --path . --locked
+
+sgbc validate examples/project.yaml
+sgbc plan examples/project.yaml
 ```
 
-### Core infrastructure
+To see every generated file without a server, write them to a scratch folder:
 
-| Component | Purpose |
+```bash
+sgbc write examples/project.yaml --root ./scratch
+```
+
+## Commands
+
+| Command | What it does |
 | --- | --- |
-| Ubuntu | Server operating system |
-| systemd | Runs and supervises applications |
-| Caddy | Reverse proxy and HTTPS |
-| Cloudflare | DNS and domain management |
-| GitHub | Source code |
-| Deployment service | Builds and deploys projects |
-| YAML | Project configuration |
+| `sgbc validate <config>` | Checks the configuration and reports what it describes |
+| `sgbc render <config>` | Prints the systemd units and Caddy configuration |
+| `sgbc plan <config>` | Prints the ordered steps of a first deploy |
+| `sgbc deploy <config> --dry-run` | Inspects local checkouts and previews a deploy |
+| `sgbc write <config>` | Writes the generated files under a root directory |
 
-No Docker is required.
+All commands except `validate` accept `--root`, which defaults to `/srv/solanaghana`.
 
-## How deployment works
+`sgbc` never creates Linux accounts, clones repositories, runs builds, installs
+units into `/etc` or starts services. Those privileged steps wait for Phase 2, when
+there is a host to test them on.
 
-A project can define its deployment configuration with a YAML file:
+## Configuration
 
 ```yaml
 name: my-solana-project
@@ -86,92 +76,39 @@ domain:
   api: api.myproject.solanaghana.dev
 ```
 
-The deployment system handles:
+The [`examples`](examples) folder also covers a [worker](examples/worker.yaml) and
+[environment settings](examples/environment.yaml). [ARCHITECTURE.md](ARCHITECTURE.md)
+has the full reference.
 
-- Pulling the repository
-- Installing dependencies
-- Building the application
-- Creating the required systemd service
-- Starting/restarting the application
-- Configuring the Caddy route
-- Making the project available through its subdomain
+### Runtime configuration
 
-## Builder experience
+See `examples/environment.yaml` for per-service public `env` settings and an
+`env_file` reference. For example:
 
-The long-term goal is:
-
-```
-Create account
-      ↓
-Connect GitHub
-      ↓
-Select repository
-      ↓
-Deploy
-      ↓
-project.solanaghana.dev
+```yaml
+backend:
+  repo: github.com/user/backend
+  port: 8080
+  env:
+    LOG_LEVEL: info
+  env_file: backend.env
 ```
 
-Builders should not need:
+Provision the referenced file separately at
+`<root>/secrets/<project-name>/backend.env` with mode 600. On a host, the operator
+must own it as root and protect its parent directories. Use `KEY=value` entries;
+keep secrets out of YAML. Secret-file values override inline environment settings,
+so do not override PORT with a value that disagrees with the configured service.
+These settings apply at runtime, not during builds.
 
-- VPS credentials
-- Root access
-- SSH access
-- Docker
-- Caddy configuration
-- systemd knowledge
-- Manual server configuration
+`render` and `write` include public values and the file path, never file contents.
+`deploy --dry-run` checks the file's existence, type and Unix permissions without
+reading it. Offline generation does not require the file. No command provisions,
+copies, encrypts or validates secret-file contents. The repository ignores `.env`,
+`.env.*`, `*.env` and `/secrets/` as an accidental-commit guard; this does not remove
+already tracked files or protect secret values placed in other files.
 
-## V1
-
-The first version will intentionally stay simple.
-
-### V1 flow
-
-```
-GitHub repository
-       ↓
-Deployment script
-       ↓
-Ubuntu VPS
-       ↓
-systemd
-       ↓
-Caddy
-       ↓
-Public subdomain
-```
-
-The first deployment can be triggered manually while the infrastructure is being tested.
-
-GitHub webhooks/API integration and a builder dashboard can be added later.
-
-## The `sgbc` tool
-
-`sgbc` reads a project's configuration and generates everything a deploy installs. Phase 1 generates and reviews; it does not execute.
-
-```bash
-cargo install --path .    # puts sgbc on your PATH
-
-sgbc validate examples/project.yaml   # check the configuration
-sgbc render   examples/project.yaml   # print the systemd units and Caddy config
-sgbc plan     examples/project.yaml   # print an offline first-deploy template
-sgbc deploy   examples/project.yaml --dry-run --root ./scratch  # inspect local checkouts
-sgbc write    examples/project.yaml --root ./scratch   # write the files somewhere safe
-```
-
-Or without installing, running the binary from the build directory:
-
-```bash
-cargo build --release
-./target/release/sgbc validate examples/project.yaml
-```
-
-`--root` exists so the whole tree can be produced and inspected without a host. It defaults to `/srv/solanaghana`.
-
-Deliberately absent: `sgbc` does not create Linux accounts, clone repositories, run builds, install units into `/etc`, or start services. Those are the steps `sgbc plan` prints, and they belong to Phase 2 — when there is a host to run them against and test them on. Shipping privileged, untested execution ahead of that would be the one mistake this platform cannot afford.
-
-### Deployment dry run
+## Deployment dry run
 
 `sgbc deploy project.yaml --dry-run --root ./scratch` inspects service checkout
 paths under the selected **local** root and prints a deployment plan. It does
@@ -203,72 +140,30 @@ They do not establish host permissions, service startup or HTTPS behavior.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the configuration reference and the generated output, and [CONTRIBUTING.md](CONTRIBUTING.md) to work on it.
 
-## Runtime configuration
+## How it fits together
 
-See `examples/environment.yaml` for per-service public `env` settings and an
-`env_file` reference. For example:
-
-```yaml
-backend:
-  repo: github.com/user/backend
-  port: 8080
-  env:
-    LOG_LEVEL: info
-  env_file: backend.env
+```text
+GitHub repository → build → systemd service → Caddy (HTTPS) → project.solanaghana.dev
 ```
 
-Provision the referenced file separately at
-`<root>/secrets/<project-name>/backend.env` with mode 600. On a host, the operator
-must own it as root and protect its parent directories. Use `KEY=value` entries;
-keep secrets out of YAML. Secret-file values override inline environment settings,
-so do not override PORT with a value that disagrees with the configured service.
-These settings apply at runtime, not during builds.
+| Component | Role |
+| --- | --- |
+| Ubuntu | Host operating system |
+| systemd | Runs and supervises each service |
+| Caddy | Reverse proxy and HTTPS |
+| Cloudflare | DNS |
+| `sgbc` | Turns project YAML into configuration and a deploy plan |
 
-`render` and `write` include public values and the file path, never file contents.
-`deploy --dry-run` checks the file's existence, type and Unix permissions without
-reading it. Offline generation does not require the file. No command provisions,
-copies, encrypts or validates secret-file contents. The repository ignores `.env`,
-`.env.*`, `*.env` and `/secrets/` as an accidental-commit guard; this does not remove
-already tracked files or protect secret values placed in other files.
+This is the target design. The host itself is Phase 2 work.
 
 ## Security model
 
-The VPS is shared infrastructure.
+The planned host is shared, and the first version is for **trusted Solana Ghana
+builders**, not arbitrary public code. Builders do not get root access. Each project
+has its own directory, Linux user, systemd services, ports and domains. Stronger
+isolation and resource controls can come later.
 
-Builders should not receive root access.
-
-Each project should have its own:
-
-- Project directory
-- Linux user/process permissions
-- systemd service
-- Port
-- Domain/subdomain
-
-For the initial version, the platform is intended for trusted Solana Ghana builders, rather than arbitrary public code execution.
-
-Future versions can introduce stronger isolation and resource controls.
-
-## Project structure
-
-A possible server structure:
-
-```
-/srv/solanaghana/
-│
-├── projects/
-│   ├── project-one/
-│   ├── project-two/
-│   └── project-three/
-│
-├── deployments/
-│
-├── configs/
-│
-└── logs/
-```
-
-## Development roadmap
+## Roadmap
 
 ### Phase 1 — Local development
 
@@ -309,24 +204,24 @@ A possible server structure:
 - [ ] Logs
 - [ ] Domain management
 
-## Vision
+## Contributing
 
-Solana Ghana Builder Cloud is intended to make infrastructure less of a barrier for Ghanaian builders.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Before opening a pull request, run:
 
-Instead of every builder needing to figure out:
+```bash
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+```
 
-> VPS + Linux + SSH + reverse proxy + SSL + deployment
+On macOS, run the tests with `TMPDIR=/private/tmp cargo test --locked`. The default
+temp folder sits behind a symlink, which `sgbc` refuses by design.
 
-the community can provide the infrastructure and let builders focus on:
+## Related
 
-**Build → Ship → Iterate.**
+- [Community website](../README.md)
+- [Rust-to-Solana curriculum](../curriculum/README.md)
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
-
-Copyright 2026 Solana Ghana Community.
-
----
-
-Built for the Solana Ghana builder community. 🇬🇭☀️
+Apache-2.0. See [LICENSE](LICENSE). Copyright 2026 Solana Ghana Community.
