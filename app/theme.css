@@ -144,6 +144,7 @@ body { -webkit-font-smoothing:antialiased; }
 .site .teams-page .stack-visual span:nth-child(2) { background:#0e7f58; }
 .site .teams-page .stack-visual span:nth-child(3) { background:#5b22a6; }
 .site .teams-page .stack-visual span:nth-child(4) { background:#8133dd; }
+.site .teams-page .stack-visual span:nth-child(5) { background:#2b2440; }
 .site .team-card-top b, .site .team-benefit-label, .site .team-grid li:before, .site .team-process li b { color:var(--lime); }
 .site .team-benefit-label, .site .team-resources b { font-size:12px; font-weight:600; }
 .site .team-grid ul { color:#d5d2e2; font-size:15px; }
@@ -153,8 +154,10 @@ body { -webkit-font-smoothing:antialiased; }
 .site .benefit-strip span { color:var(--muted); }
 .site .benefit-strip b { color:var(--ink); }
 
+.site .team-grid article:last-child:nth-child(odd) { grid-column:1/-1; }
+
 /* Events */
-.site .events-hero:after { color:rgba(153,69,255,.2); font-weight:700; }
+.site .events-hero:after { content:'2027'; font-size:clamp(130px,27vw,400px); color:rgba(153,69,255,.2); font-weight:700; }
 .site .programme-flow { color:var(--violet); }
 .site .programme-flow span { border-color:rgba(189,141,255,.5); }
 .site .event-dot { background:var(--purple); color:#fff; font-size:12px; font-weight:600; }
