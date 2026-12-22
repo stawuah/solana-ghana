@@ -20,7 +20,7 @@ Open `http://localhost:3000`. Keep APP_URL exactly aligned with the browser orig
 (including the port). Accounts are saved to `data/portal.sqlite`; restarting does
 not erase them. Never commit the database or `.env.local`.
 
-From the repository root, pair the CLI:
+From `builder-cloud/`, pair the CLI:
 
 ```sh
 cargo run -- connect --portal http://localhost:3000
