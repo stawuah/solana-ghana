@@ -9,6 +9,8 @@ export const dynamic = 'force-dynamic'
 export async function POST(request) {
   return handleSubmission(request, {
     limitKey: 'signup',
+    // People at one campus or meetup often share a single address.
+    maxPerWindow: 60,
     rules: RULES.signup,
     persist: (values, ipHash) =>
       query(

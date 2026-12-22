@@ -69,6 +69,10 @@ Every endpoint runs the same pipeline (`lib/submit.js`): honeypot check, per-IP 
 
 Responses are `{ ok: true }` on success, `400` with a per-field `errors` object on invalid input, `429` when rate limited, and `500` if the insert fails. A repeat signup returns `{ ok: true, duplicate: true }` so signing up twice is harmless.
 
+### Join and Builder Cloud
+
+The Join buttons open the [Builder Cloud portal](builder-cloud/portal/README.md), where builders choose a track and create an account. Set `NEXT_PUBLIC_BUILDER_CLOUD_URL` to the portal's address and rebuild. While it is empty, Join leads to the community channels instead.
+
 ### Storage
 
 Neon Postgres, reached with `pg` over a pooled connection. Migrations are plain SQL in `db/migrations/`, applied in filename order by `npm run migrate`. They are written to be safe to re-run.

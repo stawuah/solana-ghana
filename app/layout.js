@@ -1,4 +1,5 @@
 import './globals.css'
+import './theme.css'
 
 const description = 'An independent community building the Solana on-ramp for Ghanaian builders.'
 
