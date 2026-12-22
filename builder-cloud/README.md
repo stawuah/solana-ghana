@@ -12,7 +12,7 @@ touches a server.
 > **Status: Phase 1.** `sgbc` validates, generates and previews. It does not run
 > deployments yet, and there is no hosted service to sign up for.
 
-[Quick start](#quick-start) · [Commands](#commands) · [Configuration](#configuration) · [Security](#security-model) · [Roadmap](#roadmap) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) · [Commands](#commands) · [Portal](#builder-portal) · [Configuration](#configuration) · [Security](#security-model) · [Roadmap](#roadmap) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
 ## Why
 
@@ -49,8 +49,9 @@ sgbc write examples/project.yaml --root ./scratch
 | `sgbc plan <config>` | Prints the ordered steps of a first deploy |
 | `sgbc deploy <config> --dry-run` | Inspects local checkouts and previews a deploy |
 | `sgbc write <config>` | Writes the generated files under a root directory |
+| `sgbc connect --portal <url>` | Pairs the CLI with a builder portal account |
 
-All commands except `validate` accept `--root`, which defaults to `/srv/solanaghana`.
+All commands except `validate` and `connect` accept `--root`, which defaults to `/srv/solanaghana`.
 
 `sgbc` never creates Linux accounts, clones repositories, runs builds, installs
 units into `/etc` or starts services. Those privileged steps wait for Phase 2, when
@@ -107,6 +108,29 @@ reading it. Offline generation does not require the file. No command provisions,
 copies, encrypts or validates secret-file contents. The repository ignores `.env`,
 `.env.*`, `*.env` and `/secrets/` as an accidental-commit guard; this does not remove
 already tracked files or protect secret values placed in other files.
+
+## Builder portal
+
+The [`portal/`](portal/README.md) Next.js app is an early account and connection
+starter: builder signup, a private workspace, and GitHub identity linking approved in
+the browser. You need Node.js 24. From `builder-cloud/`:
+
+```bash
+cd portal
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+Then, in another terminal, also from `builder-cloud/`:
+
+```bash
+cargo run -- connect --portal http://localhost:3000
+```
+
+Accounts and connection status are real. Project hosting is not available yet, and
+GitHub linking needs an OAuth app that the operator configures. See the
+[portal README](portal/README.md) for setup and its production limitations.
 
 ## Deployment dry run
 
