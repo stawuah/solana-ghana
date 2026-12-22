@@ -7,6 +7,12 @@ services:
     buildCommand: npm ci && npm run build
     startCommand: npm run start
     healthCheckPath: /
+    # Other projects in this repo should not redeploy the website.
+    buildFilter:
+      ignoredPaths:
+        - builder-cloud/**
+        - curriculum/**
+        - .github/**
     envVars:
       - key: NODE_VERSION
         value: "20"
