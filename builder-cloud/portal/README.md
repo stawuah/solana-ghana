@@ -1,8 +1,8 @@
 # Builder Cloud portal
 
 A lightweight Next.js portal for Solana Ghana builders. It has a
-purple gradient theme with white cards, community logo and Adinkra artwork. Four production npm
-dependencies: Next.js, React, React DOM and pg. The backend is Next.js Route
+purple gradient theme with white cards, community logo and Adinkra artwork. Five production npm
+dependencies: Next.js, React, React DOM, pg and lucide-react (the icons shadcn/ui uses). The backend is Next.js Route
 Handlers. Accounts are stored in Postgres when hosted and in a local SQLite file
 during development.
 
@@ -35,8 +35,9 @@ unavailable. The portal is accessible immediately after signup, with setup statu
 
 ## Tracks
 
-Builders choose a curriculum track when they sign up, and can change it from the
-workspace. `/signup?track=anchor` preselects one; the IDs are in `lib/tracks.js`.
+Builders choose a track when they sign up, and can change it from the workspace. There
+is one per team on the website, each with an ordered path through the curriculum.
+`/signup?track=validators` preselects one; the IDs are in `lib/tracks.js`.
 An account without a track is asked to choose one before the workspace opens.
 
 ## Host on Render
