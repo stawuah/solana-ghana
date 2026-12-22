@@ -1,7 +1,7 @@
 # Builder Cloud portal
 
-A lightweight Next.js portal for Solana Ghana builders. Uses the community site's
-dark Solana theme, community logo and Adinkra artwork. Four production npm
+A lightweight Next.js portal for Solana Ghana builders. It has a
+purple gradient theme with white cards, community logo and Adinkra artwork. Four production npm
 dependencies: Next.js, React, React DOM and pg. The backend is Next.js Route
 Handlers. Accounts are stored in Postgres when hosted and in a local SQLite file
 during development.
