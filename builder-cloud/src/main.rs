@@ -9,7 +9,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use sgbc::config::Project;
 use sgbc::layout::{DEFAULT_ROOT, Layout};
-use sgbc::{deploy, plan, render};
+use sgbc::{connect, deploy, plan, render};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -26,6 +26,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Pair this CLI with your builder account and GitHub identity in a browser.
+    Connect {
+        /// Builder portal origin (HTTPS, or HTTP on localhost for development).
+        #[arg(long)]
+        portal: String,
+    },
     /// Check a project configuration and report what it describes.
     Validate {
         /// Path to the project's YAML configuration.
@@ -77,6 +83,7 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
+        Command::Connect { portal } => connect::run(&portal)?,
         Command::Validate { config } => {
             let project = load(&config)?;
             println!("{} is valid.\n", project.name);

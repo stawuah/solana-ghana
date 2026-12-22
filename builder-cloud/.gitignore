@@ -8,3 +8,11 @@
 .env.*
 *.env
 /secrets/
+
+# Builder portal local state and dependencies
+/portal/node_modules/
+/portal/.next/
+/portal/data/
+/portal/test-results/
+/portal/playwright-report/
+!/portal/.env.example

@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | [`/`](app) (root) | The community website | Next.js, Postgres |
 | [`curriculum/`](curriculum/README.md) | Rust-to-Solana learning path with 98 exercises | Rust |
-| [`builder-cloud/`](builder-cloud/README.md) | `sgbc`, deployment tooling for community projects | Rust |
+| [`builder-cloud/`](builder-cloud/README.md) | `sgbc` deployment tooling and the [builder portal](builder-cloud/portal/README.md) | Rust, Next.js |
 
 Each project keeps its own dependencies, tests and README, so you only install what you
 work on. The website stays at the root because that is where Render deploys it from.
