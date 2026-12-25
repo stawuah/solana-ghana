@@ -112,5 +112,6 @@ follow the README in their folder.
 
 ## License
 
-`builder-cloud/` is licensed under [Apache-2.0](builder-cloud/LICENSE). The other folders
-do not have a license yet.
+`builder-cloud/` is licensed under [Apache-2.0](builder-cloud/LICENSE). Everything else
+in this repository is [MIT](LICENSE), except third-party material, which keeps its own license.
+The Solana Ghana name and logo, and other projects' logos, are not covered.

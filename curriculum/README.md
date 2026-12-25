@@ -172,4 +172,3 @@ security review. Get all three before trusting your code with real funds.
 ## Related
 
 - [Community website](../README.md): its courses are based on this curriculum
-- [maxcth](https://github.com/stawuah/maxcth): a small Token-2022 practice program
